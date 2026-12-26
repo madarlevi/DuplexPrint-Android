@@ -1,3 +1,6 @@
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
 import java.net.URI
 import java.security.MessageDigest
 import java.util.zip.ZipFile
@@ -133,31 +136,71 @@ abstract class OfficeEngineTask : DefaultTask() {
         }
     }
 
+    /** Every place has the same files, and the hash decides. A place that is slow or fails is left for the next one, which continues the file. */
     private fun download(versionCode: String, sha256: String): File {
         val file = downloads.file("$versionCode.apk").get().asFile
         if (file.exists() && hash(file) == sha256) return file
         file.parentFile.mkdirs()
-        // F-Droid moves older versions from the repository to the archive.
-        for (place in listOf("repo", "archive")) repeat(3) {
-            val partial = File.createTempFile(versionCode, ".part", file.parentFile)
-            try {
-                val connection = URI("https://f-droid.org/$place/org.documentfoundation.libreoffice_$versionCode.apk").toURL().openConnection()
-                connection.connectTimeout = 30_000
-                connection.readTimeout = 60_000
-                connection.getInputStream().use { input -> partial.outputStream().use(input::copyTo) }
-                if (hash(partial) == sha256) {
-                    file.delete()
-                    check(partial.renameTo(file)) { "Cannot write $file" }
-                    return file
+        val partial = File.createTempFile(versionCode, ".part", file.parentFile)
+        try {
+            repeat(2) {
+                for (place in places) {
+                    try {
+                        fetch("$place/org.documentfoundation.libreoffice_$versionCode.apk", partial)
+                    } catch (e: IOException) {
+                        logger.warn("LibreOffice $versionCode from $place: $e")
+                        continue
+                    }
+                    if (hash(partial) == sha256) {
+                        file.delete()
+                        check(partial.renameTo(file)) { "Cannot write $file" }
+                        return file
+                    }
+                    logger.warn("LibreOffice $versionCode from $place is not the expected file")
+                    partial.writeBytes(ByteArray(0))
                 }
-                logger.warn("LibreOffice $versionCode from F-Droid $place is damaged or not the expected file")
-            } catch (e: java.io.IOException) {
-                logger.warn("LibreOffice $versionCode from F-Droid $place: $e")
-            } finally {
-                partial.delete()
             }
+        } finally {
+            partial.delete()
         }
         throw GradleException("The LibreOffice engine $versionCode cannot be downloaded")
+    }
+
+    private fun fetch(address: String, partial: File) {
+        val connection = URI(address).toURL().openConnection() as HttpURLConnection
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 15_000
+        if (partial.length() > 0) connection.setRequestProperty("Range", "bytes=${partial.length()}-")
+        try {
+            val input = connection.inputStream
+            FileOutputStream(partial, connection.responseCode == 206).use { output ->
+                val buffer = ByteArray(1 shl 16)
+                var since = System.nanoTime()
+                var received = 0L
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) return
+                    output.write(buffer, 0, read)
+                    received += read
+                    // A server that only trickles would never run into the read timeout.
+                    if (System.nanoTime() - since > 15_000_000_000) {
+                        if (received < 4_000_000) throw IOException("too slow, ${partial.length()} bytes so far")
+                        since = System.nanoTime()
+                        received = 0
+                    }
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private companion object {
+        /** F-Droid, its mirrors, and the archive to which it moves older versions. */
+        val places = listOf(
+            "https://f-droid.org/repo", "https://mirror.cyberbits.eu/fdroid/repo", "https://ftp.gwdg.de/pub/android/fdroid/repo",
+            "https://mirror.fcix.net/fdroid/repo", "https://f-droid.org/archive",
+        )
     }
 
     private fun hash(file: File): String {
