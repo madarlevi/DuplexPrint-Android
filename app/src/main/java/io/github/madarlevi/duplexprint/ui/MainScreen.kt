@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
@@ -41,21 +42,23 @@ fun MainScreen(model: AppViewModel, activity: Activity) {
     val idle = model.busy == null
     var confirmClose by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(model::openDocument) }
-    val pick = { picker.launch(arrayOf("application/pdf")) }
+    val pick = { picker.launch(arrayOf("*/*")) }
 
     Page(model, { MainHeader(job?.step) }, page = job?.step, actions = {
         when (job?.step) {
-            null -> PrimaryButton("PDF kiválasztása", idle, onClick = pick)
+            null -> PrimaryButton("Dokumentum kiválasztása", idle, onClick = pick)
             JobStep.Fronts -> {
                 PrimaryButton(if (job.pageCount == 1) "Nyomtatás" else "Első adag nyomtatása", idle) { model.printFronts(activity) }
+                SecondaryButton("Előnézet", idle, Modifier.fillMaxWidth()) { model.open(Screen.Preview) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SecondaryButton("Másik PDF", idle, onClick = pick)
+                    SecondaryButton("Másik dokumentum", idle, onClick = pick)
                     SecondaryButton("Mégse", idle, onClick = model::closeJob)
                 }
             }
             JobStep.Reload -> {
                 PrimaryButton("Visszatettem · Második adag", idle) { model.printBacks(activity) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryButton("Előnézet", idle) { model.open(Screen.Preview) }
                     SecondaryButton("Első adag újra", idle) { model.printFronts(activity) }
                     SecondaryButton("Megszakítás", idle) { confirmClose = true }
                 }
@@ -88,7 +91,7 @@ fun MainScreen(model: AppViewModel, activity: Activity) {
 private fun Start(model: AppViewModel, idle: Boolean) {
     Title("Nyomtass két oldalra.")
     Text(
-        "Válassz egy PDF-et. Először a páratlan oldalakat nyomtatom ki, aztán megmutatom, hogyan tedd vissza a papírt a páros oldalakhoz.",
+        "Válassz egy PDF-et, Word-, Excel-, PowerPoint-fájlt, képet vagy más dokumentumot. Először a páratlan oldalakat nyomtatom ki, aztán megmutatom, hogyan tedd vissza a papírt a páros oldalakhoz.",
         lineHeight = 23.sp,
     )
     Spacer(Modifier.height(18.dp))
@@ -105,7 +108,7 @@ private fun Start(model: AppViewModel, idle: Boolean) {
         }
     }
     Note(
-        "Más alkalmazásból is küldhetsz ide: oszd meg a PDF-et a DuplexPrinttel, vagy nyomtass a „DuplexPrint” nyomtatóra.",
+        "Más alkalmazásból is küldhetsz ide: oszd meg a dokumentumot a DuplexPrinttel, vagy nyomtass a „DuplexPrint” nyomtatóra.",
         Modifier.padding(top = 16.dp),
     )
 }
