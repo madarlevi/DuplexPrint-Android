@@ -68,6 +68,11 @@ fun SettingsScreen(model: AppViewModel, activity: Activity) {
         Field("Visszahelyezési útmutató", profile.reinsertionInstructions, lines = 4) { profile = profile.copy(reinsertionInstructions = it) }
         Spacer(Modifier.height(12.dp))
         VirtualPrinter(model, activity)
+        Note(
+            "A dokumentumokat a készüléken a LibreOffice motorja alakítja át (The Document Foundation, Mozilla Public License 2.0). " +
+                "Forráskód: git.libreoffice.org/core. Licencek: github.com/madarlevi/DuplexPrint-Android",
+            Modifier.padding(top = 24.dp),
+        )
     }
 }
 

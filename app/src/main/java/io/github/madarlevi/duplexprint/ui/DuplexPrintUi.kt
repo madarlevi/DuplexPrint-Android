@@ -56,6 +56,7 @@ fun DuplexPrintUi(model: AppViewModel, activity: Activity) = DuplexPrintTheme {
             Screen.Setup -> SetupScreen(model, activity)
             Screen.Profiles -> ProfilesScreen(model)
             Screen.Settings -> SettingsScreen(model, activity)
+            Screen.Preview -> PreviewScreen(model)
             is Screen.Submit -> SubmitScreen(model, activity, screen.profile)
         }
     }
@@ -94,7 +95,10 @@ fun Page(
         val busy = model.busy
         if (busy != null) Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 20.dp)) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
-            Note(busy, Modifier.padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Note(busy, Modifier.weight(1f).padding(vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
+                if (model.canCancel) TextButton(onClick = model::cancel) { Text("Mégse") }
+            }
         }
         if (actions != null) Column(
             Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(20.dp, 12.dp),

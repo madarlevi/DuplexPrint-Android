@@ -2,3 +2,5 @@
 -dontwarn com.gemalto.jp2.**
 # PdfBox creates its security handlers reflectively.
 -keep class com.tom_roush.pdfbox.pdmodel.encryption.** { *; }
+# The LibreOffice engine finds these by name.
+-keep class org.libreoffice.kit.** { *; }

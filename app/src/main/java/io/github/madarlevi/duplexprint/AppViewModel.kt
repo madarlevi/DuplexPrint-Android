@@ -18,6 +18,8 @@ import io.github.madarlevi.duplexprint.core.ActiveProfile
 import io.github.madarlevi.duplexprint.core.AppSettings
 import io.github.madarlevi.duplexprint.core.CalibrationState
 import io.github.madarlevi.duplexprint.core.CatalogDownloader
+import io.github.madarlevi.duplexprint.core.DocumentFormat
+import io.github.madarlevi.duplexprint.core.DocumentKind
 import io.github.madarlevi.duplexprint.core.InvalidDataException
 import io.github.madarlevi.duplexprint.core.JobRecord
 import io.github.madarlevi.duplexprint.core.JobStep
@@ -30,6 +32,7 @@ import io.github.madarlevi.duplexprint.core.SetupFlow
 import io.github.madarlevi.duplexprint.core.SubmissionReport
 import io.github.madarlevi.duplexprint.core.readLimited
 import io.github.madarlevi.duplexprint.core.writeAtomic
+import io.github.madarlevi.duplexprint.office.DocumentConverter
 import io.github.madarlevi.duplexprint.print.Inbox
 import io.github.madarlevi.duplexprint.print.PassPrinter
 import io.github.madarlevi.duplexprint.print.PdfPasses
@@ -37,6 +40,7 @@ import io.github.madarlevi.duplexprint.print.PrinterTestSheet
 import io.github.madarlevi.duplexprint.print.SentPass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +52,7 @@ sealed interface Screen {
     data object Setup : Screen
     data object Profiles : Screen
     data object Settings : Screen
+    data object Preview : Screen
     data class Submit(val profile: ProfileDocument) : Screen
 }
 
@@ -56,10 +61,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val library = app.library
     private val inbox = Inbox(app)
     private val passes by lazy { PdfPasses(app) }
+    private val converter = DocumentConverter(app)
 
     private val jobDirectory = File(app.filesDir, "Job")
     private val jobFile = File(jobDirectory, "job.json")
     private val setupDirectory = File(app.cacheDir, "Setup")
+    private val openingDirectory = File(app.cacheDir, "Opening")
+    val previewFile = File(jobDirectory, SOURCE)
 
     private val backStack = mutableStateListOf<Screen>(Screen.Main)
     val screen get() = backStack.last()
@@ -70,6 +78,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var waiting by mutableStateOf<List<Inbox.Item>>(emptyList()); private set
     /** What is being done now; while set, every action is disabled. */
     var busy by mutableStateOf<String?>(null); private set
+    /** Set while the work can be stopped by the user. */
+    var canCancel by mutableStateOf(false); private set
+    private var current: Job? = null
     var message by mutableStateOf<String?>(null)
     var passStatus by mutableStateOf<String?>(null); private set
     var setup by mutableStateOf<SetupFlow?>(null); private set
@@ -120,18 +131,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshInbox() { waiting = inbox.items() }
 
-    fun openDocument(uri: Uri) = work("A PDF megnyitása…") {
-        val name = withContext(Dispatchers.IO) { Inbox.safeName(displayName(uri)) }
-        val item = withContext(Dispatchers.IO) {
-            val input = app.contentResolver.openInputStream(uri) ?: throw IOException("A dokumentum nem olvasható.")
-            input.use { inbox.add(name, it) }
+    fun openDocument(uri: Uri) = work("A dokumentum megnyitása…") {
+        // An address the system hands over again must not land in the middle of a preview.
+        while (backStack.last() == Screen.Preview) backStack.removeAt(backStack.lastIndex)
+        val item = try {
+            canCancel = true
+            receive(uri)
+        } finally {
+            canCancel = false
+            withContext(NonCancellable + Dispatchers.IO) { openingDirectory.deleteRecursively() }
         }
+        val name = item.name
         refreshInbox()
         if (job?.step == JobStep.Reload) message = "Előbb fejezd be a megkezdett nyomtatást. A(z) „$name” a beérkezett dokumentumok között vár."
         else load(item)
     }
 
-    fun openWaiting(item: Inbox.Item) = work("A PDF megnyitása…") { load(item) }
+    /** Copies the document, turns it into a PDF if it is something else, and puts it in the inbox. */
+    private suspend fun receive(uri: Uri): Inbox.Item {
+        val source = File(openingDirectory, "original")
+        val (name, format) = withContext(Dispatchers.IO) {
+            openingDirectory.deleteRecursively()
+            openingDirectory.mkdirs()
+            val name = displayName(uri)
+            val input = app.contentResolver.openInputStream(uri) ?: throw IOException("A dokumentum nem olvasható.")
+            input.use { from -> source.outputStream().use { from.copyTo(it) } }
+            val start = ByteArray(1024).let { start -> start.copyOf(source.inputStream().use { it.read(start) }.coerceAtLeast(0)) }
+            name to (DocumentFormat.detect(name, app.contentResolver.getType(uri), start) ?: throw InvalidDataException(
+                "Ezt a fájltípust nem tudom megnyitni. Mentsd PDF-be, vagy nyomtass a „DuplexPrint” nyomtatóra abból az alkalmazásból, amely megnyitja.",
+            ))
+        }
+        if (format.kind != DocumentKind.Pdf) busy = "Átalakítás nyomtatható oldalakká…"
+        val pdf = converter.toPdf(source, format, openingDirectory)
+        return withContext(Dispatchers.IO) { pdf.inputStream().use { inbox.add(DocumentFormat.baseName(name), it) } }
+    }
+
+    fun cancel() { if (canCancel) current?.cancel() }
+
+    fun openWaiting(item: Inbox.Item) = work("A dokumentum megnyitása…") { load(item) }
 
     fun openWaiting(fileName: String) {
         refreshInbox()
@@ -368,7 +405,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (busy != null) return
         busy = what
         message = null
-        viewModelScope.launch {
+        current = viewModelScope.launch {
             try {
                 action()
             } catch (e: IOException) {
