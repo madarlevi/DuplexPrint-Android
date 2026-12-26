@@ -35,9 +35,13 @@ same printer profiles. The interface is Hungarian.
 Android 8.0 or newer is needed, and a print service for your printer (Android's built-in one covers most
 network printers; others need the manufacturer's plugin from Google Play).
 
-Signed releases will appear under [Releases](https://github.com/madarlevi/DuplexPrint-Android/releases). Until
-then, build the app yourself, or download the debug APK from the latest successful
-[Android build](https://github.com/madarlevi/DuplexPrint-Android/actions/workflows/ci.yml) (GitHub sign-in needed).
+1. Download `DuplexPrint-vX.Y.Z.apk` from the [latest release](https://github.com/madarlevi/DuplexPrint-Android/releases/latest)
+   on the device. The `.sha256` file next to it lets you check the download.
+2. Open it, and allow installing from this source when Android asks.
+
+Later versions install over the earlier one and keep your profiles. Releases are signed with the certificate
+whose SHA-256 fingerprint is
+`FB:4E:20:37:24:77:FC:13:4D:CE:64:AB:6A:45:6A:91:86:BA:D1:10:73:69:2C:74:39:9D:0D:7A:E1:63:44:BC`.
 
 ## How it differs from the Windows app
 
