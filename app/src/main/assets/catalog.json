@@ -1,0 +1,32 @@
+{
+ "formatVersion": 2,
+ "sequence": 1,
+ "generatedAt": "2026-12-22T09:52:06Z",
+ "profiles": [
+  {
+   "formatVersion": 2,
+   "id": "hp-laserjet-4250tn",
+   "version": 1,
+   "name": "HP LaserJet 4250tn · eredeti sorrend",
+   "description": "A szerző eredeti munkamenete: páratlan oldalak növekvő, páros oldalak növekvő sorrendben. A tálca nincs megadva; fizikai teszt még nincs rögzítve.",
+   "authors": [
+    "madarlevi"
+   ],
+   "minAppVersion": "1.0.0",
+   "settings": {
+    "frontOrder": "ascending",
+    "backOrder": "ascending",
+    "backRotationDegrees": 0,
+    "reinsertionInstructions": "Várd meg, amíg az első adag minden lapja kijön. Fordítsd meg a teljes köteget: az írás felül legyen, a szöveg a nyomtató hátulja felől legyen olvasható. A lapok sorrendjét ne változtasd meg. Helyezd vissza a köteget, majd indítsd a második adagot."
+   },
+   "printers": [
+    {
+     "model": "HP LaserJet 4250tn",
+     "status": "untested",
+     "tests": []
+    }
+   ]
+  }
+ ],
+ "revoked": []
+}

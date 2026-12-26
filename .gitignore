@@ -1,0 +1,25 @@
+# The Windows app, used locally as the reference for this port
+/refrence
+
+# Secrets and signing material
+*.jks
+*.keystore
+keystore.properties
+*.p12
+*.pem
+
+# Gradle / Android Studio
+.gradle/
+build/
+local.properties
+captures/
+*.apk
+*.aab
+*.iml
+.idea/
+.kotlin/
+
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+desktop.ini

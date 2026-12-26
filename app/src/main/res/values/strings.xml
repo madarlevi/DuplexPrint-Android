@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">DuplexPrint</string>
+    <string name="printer_description">Kézi kétoldalas nyomtatás</string>
+    <string name="choose_physical_printer">A DuplexPrint helyett fizikai nyomtatót válassz.</string>
+    <string name="channel_incoming">Beérkezett dokumentumok</string>
+    <string name="incoming_title">Kétoldalas nyomtatásra vár</string>
+</resources>

@@ -1,0 +1,11 @@
+<!-- Profiles and settings only; documents never leave the device. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="settings.json" />
+        <include domain="file" path="Profiles" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="settings.json" />
+        <include domain="file" path="Profiles" />
+    </device-transfer>
+</data-extraction-rules>

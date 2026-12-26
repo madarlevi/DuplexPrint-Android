@@ -1,0 +1,5 @@
+<!-- Profiles and settings only; documents never leave the device. -->
+<full-backup-content>
+    <include domain="file" path="settings.json" />
+    <include domain="file" path="Profiles" />
+</full-backup-content>

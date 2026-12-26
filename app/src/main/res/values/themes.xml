@@ -1,0 +1,6 @@
+<resources>
+    <color name="ink">#192E35</color>
+    <style name="Theme.DuplexPrint" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+    </style>
+</resources>
